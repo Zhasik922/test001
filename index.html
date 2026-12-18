@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video2QR - Vidéo en QR Code</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #101828, #263c68);
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px;
+}
+
+.container {
+    background: white;
+    color: #172033;
+    width: 100%;
+    max-width: 550px;
+    padding: 35px;
+    border-radius: 20px;
+    text-align: center;
+    box-shadow: 0 15px 50px #0005;
+}
+
+.logo {
+    font-size: 30px;
+    font-weight: bold;
+    color: #4263eb;
+    margin-bottom: 12px;
+}
+
+h1 {
+    font-size: 25px;
+    margin-bottom: 12px;
+}
+
+.description {
+    color: #687386;
+    margin-bottom: 25px;
+    line-height: 1.5;
+}
+
+.upload {
+    display: block;
+    padding: 30px 15px;
+    border: 2px dashed #4263eb;
+    border-radius: 15px;
+    cursor: pointer;
+    background: #f5f7ff;
+    margin-bottom: 20px;
+}
+
+.upload span {
+    display: block;
+    font-size: 40px;
+    margin-bottom: 10px;
+}
+
+.upload:hover {
+    background: #e9edff;
+}
+
+input[type="file"] {
+    display: none;
+}
+
+input[type="url"] {
+    width: 100%;
+    padding: 15px;
+    border: 1px solid #d5d9e2;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    outline: none;
+}
+
+button {
+    border: none;
+    padding: 15px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: bold;
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.primary {
+    background: #4263eb;
+    color: white;
+}
+
+.primary:hover {
+    background: #304fc9;
+}
+
+.secondary {
+    background: #172033;
+    color: white;
+}
+
+video {
+    width: 100%;
+    max-height: 260px;
+    margin: 15px 0;
+    border-radius: 12px;
+    background: #111;
+}
+
+#result {
+    display: none;
+    margin-top: 20px;
+    padding: 20px;
+    background: #f5f7ff;
+    border-radius: 15px;
+}
+
+#qrcode {
+    display: flex;
+    justify-content: center;
+    margin: 20px auto;
+}
+
+#qrcode img {
+    padding: 10px;
+    background: white;
+}
+
+.note {
+    font-size: 12px;
+    color: #778094;
+    line-height: 1.5;
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="logo">Video2QR</div>
+
+    <h1>Transforme votre vidéo en QR Code</h1>
+
+    <p class="description">
+        Importez votre vidéo ou collez son lien public
+        pour créer votre QR Code.
+    </p>
+
+    <label class="upload" for="videoFile">
+        <span>📹</span>
+        <strong>Choisir une vidéo</strong>
+        <p style="margin-top:8px;color:#687386">
+            MP4, MOV, WEBM...
+        </p>
+    </label>
+
+    <input type="file" id="videoFile" accept="video/*">
+
+    <video id="preview" controls style="display:none"></video>
+
+    <p style="margin:15px 0;color:#687386">
+        OU COLLEZ UN LIEN VIDÉO PUBLIC
+    </p>
+
+    <input
+        type="url"
+        id="videoUrl"
+        placeholder="https://exemple.com/video.mp4"
+    >
+
+    <button class="primary" onclick="generateQR()">
+        ✨ Générer mon QR Code
+    </button>
+
+    <div id="result">
+
+        <h3>Votre QR Code est prêt !</h3>
+
+        <div id="qrcode"></div>
+
+        <button class="primary" onclick="downloadQR()">
+            ⬇ Télécharger le QR Code
+        </button>
+
+        <button class="secondary" onclick="copyLink()">
+            📋 Copier le lien
+        </button>
+
+        <p class="note">
+            Scannez ce QR Code avec votre téléphone
+            pour accéder à la vidéo.
+        </p>
+
+    </div>
+
+</div>
+
+<script>
+
+let selectedVideo = null;
+let currentQR = null;
+
+const videoFile = document.getElementById("videoFile");
+const preview = document.getElementById("preview");
+const videoUrl = document.getElementById("videoUrl");
+
+videoFile.addEventListener("change", function() {
+
+    const file = this.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("video/")) {
+        alert("Veuillez sélectionner une vidéo.");
+        return;
+    }
+
+    selectedVideo = file;
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+
+    videoUrl.value = "";
+
+});
+
+function generateQR() {
+
+    const url = videoUrl.value.trim();
+
+    if (!url) {
+        alert(
+          "Veuillez saisir un lien public de vidéo. " +
+          "Un fichier local doit d'abord être hébergé en ligne."
+        );
+        return;
+    }
+
+    try {
+        const parsed = new URL(url);
+
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+            throw new Error("URL invalide");
+        }
+
+    } catch (e) {
+        alert("Veuillez entrer un lien valide.");
+        return;
+    }
+
+    document.getElementById("qrcode").innerHTML = "";
+
+    currentQR = new QRCode(
+        document.getElementById("qrcode"),
+        {
+            text: url,
+            width: 220,
+            height: 220,
+            colorDark: "#172033",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.H
+        }
+    );
+
+    document.getElementById("result").style.display = "block";
+}
+
+function downloadQR() {
+
+    const qr = document.querySelector("#qrcode img");
+
+    if (!qr) return;
+
+    const link = document.createElement("a");
+
+    link.href = qr.src;
+    link.download = "mon-QR-Code.png";
+
+    link.click();
+}
+
+function copyLink() {
+
+    const url = videoUrl.value.trim();
+
+    navigator.clipboard.writeText(url)
+        .then(() => alert("Lien copié !"))
+        .catch(() => alert("Impossible de copier le lien."));
+}
+
+</script>
+
+</body>
+</html>
